@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1A14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="植物健康">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>植物健康檢測器</title>
+<style>
+:root{
+  --font:-apple-system,"SF Pro Text","PingFang TC","Microsoft JhengHei","Noto Sans CJK TC",system-ui,sans-serif;
+  --text:rgba(255,255,255,.96); --muted:rgba(255,255,255,.64); --faint:rgba(255,255,255,.4);
+  --accent:#A9B4C2; --accent-rgb:169,180,194;
+  --spring:cubic-bezier(.34,1.56,.64,1); --smooth:cubic-bezier(.22,1,.36,1);
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+body[data-status="健康"]{--accent:#34D27B;--accent-rgb:52,210,123}
+body[data-status="不健康"]{--accent:#FF5A4E;--accent-rgb:255,90,78}
+body[data-status="無法確定"]{--accent:#FFC23D;--accent-rgb:255,194,61}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#0B1A14;color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+
+/* ---------- 背景 ---------- */
+.bg{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 80% at 20% 0%,#1B4D3A,#0B1A14 60%,#06100C)}
+#bgvid{position:absolute;inset:-15%;width:130%;height:130%;object-fit:cover;filter:blur(50px) saturate(1.5) brightness(.5);opacity:.9}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);mix-blend-mode:screen;opacity:.5}
+.b1{width:90vw;height:90vw;left:-30vw;top:-20vw;background:#2FBF71;animation:d1 18s ease-in-out infinite}
+.b2{width:80vw;height:80vw;right:-35vw;top:40vh;background:#1EA7A0;animation:d2 22s ease-in-out infinite}
+.b3{width:100vw;height:100vw;left:0;bottom:-60vw;background:rgb(var(--accent-rgb));opacity:0;transition:opacity 1s,background 1s}
+body[data-status="健康"] .b3,body[data-status="不健康"] .b3,body[data-status="無法確定"] .b3{opacity:.45}
+@keyframes d1{50%{transform:translate(25vw,15vh) scale(1.15)}}
+@keyframes d2{50%{transform:translate(-20vw,-10vh) scale(.9)}}
+
+/* ---------- 玻璃 ---------- */
+.glass{position:relative;background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 55%,rgba(255,255,255,.1));
+  backdrop-filter:blur(28px) saturate(190%);-webkit-backdrop-filter:blur(28px) saturate(190%);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.1),0 20px 50px rgba(0,0,0,.4)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;pointer-events:none;
+  background:linear-gradient(140deg,rgba(255,255,255,.85),rgba(255,255,255,.06) 30%,rgba(255,255,255,0) 60%,rgba(255,255,255,.4));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+
+/* ---------- 版面 ---------- */
+.app{position:relative;height:100%;display:flex;flex-direction:column;padding:calc(var(--sat) + 12px) 14px calc(var(--sab) + 14px);gap:14px}
+.top{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:999px}
+.logo{width:34px;height:34px;border-radius:11px;flex:none;background:url(icons/icon-192.png) center/cover;box-shadow:0 4px 12px rgba(31,158,88,.5)}
+.top h1{font-size:17px;font-weight:700;letter-spacing:.3px}
+.top small{display:block;font-size:11px;color:var(--muted);font-weight:500;margin-top:1px}
+.top .sp{flex:1}
+.iconbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.16);transition:transform .4s var(--spring)}
+.iconbtn:active{transform:scale(.88)}
+.iconbtn svg{width:20px;height:20px}
+
+.finder{flex:1;min-height:0;border-radius:30px;overflow:hidden;position:relative;background:#06100C;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 16px 40px rgba(0,0,0,.45)}
+.finder video,.finder img.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.finder img.still{display:none}
+.finder.frozen img.still{display:block}
+.br{position:absolute;width:38px;height:38px;border:3px solid rgba(255,255,255,.92);filter:drop-shadow(0 1px 3px rgba(0,0,0,.4));transition:border-color .3s}
+.br.tl{top:22%;left:12%;border-right:0;border-bottom:0;border-radius:14px 0 0 0}
+.br.tr{top:22%;right:12%;border-left:0;border-bottom:0;border-radius:0 14px 0 0}
+.br.bl{bottom:22%;left:12%;border-right:0;border-top:0;border-radius:0 0 0 14px}
+.br.bb{bottom:22%;right:12%;border-left:0;border-top:0;border-radius:0 0 14px 0}
+.finder.scanning .br{border-color:#5CF59A}
+.hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding:7px 14px;border-radius:999px;color:var(--text)}
+.scan{position:absolute;left:0;right:0;height:40%;top:-40%;opacity:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(92,245,154,0),rgba(92,245,154,.35) 90%,rgba(255,255,255,.95) 99%,rgba(92,245,154,0))}
+.finder.scanning .scan{opacity:1;animation:scan 1s ease-in-out infinite}
+@keyframes scan{to{top:100%}}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .45s ease-out}
+@keyframes fl{0%{opacity:.9}to{opacity:0}}
+.nocam{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:var(--muted);line-height:1.8;font-size:15px}
+.finder.off .nocam{display:grid}
+.finder.off .hint{display:none}
+
+.dock{display:flex;align-items:center;justify-content:space-around;padding:12px 18px;border-radius:36px}
+.side{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+  transition:transform .4s var(--spring)}
+.side:active{transform:scale(.88)}
+.side svg{width:24px;height:24px}
+.shutter{width:78px;height:78px;border-radius:50%;padding:6px;border:3px solid rgba(255,255,255,.9);transition:transform .4s var(--spring)}
+.shutter i{display:block;width:100%;height:100%;border-radius:50%;
+  background:radial-gradient(circle at 35% 25%,#C9FFE0,#3FDB8A 45%,#1C9A55);
+  box-shadow:inset 0 2px 2px rgba(255,255,255,.8),0 6px 20px rgba(47,191,113,.6)}
+.shutter:active{transform:scale(.9)}
+.shutter:disabled{opacity:.45}
+.label{font-size:11px;color:var(--muted);text-align:center;margin-top:4px}
+
+/* ---------- 結果面板 ---------- */
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;border-radius:32px 32px 0 0;padding:10px 20px calc(var(--sab) + 20px);
+  transform:translateY(105%);transition:transform .6s var(--smooth);overflow:auto;z-index:10;
+  background:linear-gradient(160deg,rgba(40,56,48,.72),rgba(14,24,19,.82))}
+.sheet.open{transform:none}
+.grab{width:40px;height:5px;border-radius:5px;background:rgba(255,255,255,.35);margin:2px auto 14px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .4s;z-index:9}
+.scrim.on{opacity:1;pointer-events:auto}
+.res-top{display:flex;gap:14px;align-items:center}
+.thumb{width:92px;height:92px;border-radius:20px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.ico{width:46px;height:46px;border-radius:50%;flex:none;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle at 32% 25%,rgba(255,255,255,.75),var(--accent) 45%,color-mix(in srgb,var(--accent) 65%,#000));
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.8),0 6px 18px rgba(var(--accent-rgb),.55)}
+.ico::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--accent);animation:pulse 1.6s ease-out infinite}
+@keyframes pulse{0%{transform:scale(1);opacity:.7}to{transform:scale(1.6);opacity:0}}
+.ico svg{width:22px;height:22px}
+.badge{display:inline-block;font-size:22px;font-weight:800;letter-spacing:2px;padding:4px 16px;border-radius:999px;margin-bottom:6px;
+  background:linear-gradient(180deg,rgba(var(--accent-rgb),.55),rgba(var(--accent-rgb),.25));border:1px solid rgba(var(--accent-rgb),.7);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5)}
+.name{font-size:21px;font-weight:700}
+.guess{font-size:12px;color:var(--faint);margin-top:2px}
+.conf{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px}
+.conf span{font-size:13px;color:var(--muted)}
+.conf b{font-size:26px;font-variant-numeric:tabular-nums}
+.bar{position:relative;height:12px;border-radius:999px;background:rgba(0,0,0,.3);margin-top:6px;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 60%,#fff),var(--accent));
+  box-shadow:0 0 12px rgba(var(--accent-rgb),.7);transition:width .9s var(--smooth)}
+.bar u{position:absolute;top:-4px;bottom:-4px;left:70%;width:2px;background:rgba(255,255,255,.75);border-radius:2px}
+.top3{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.top3 span{font-size:12px;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);color:var(--muted)}
+.top3 span:first-child{color:var(--text);border-color:rgba(var(--accent-rgb),.6)}
+.info{margin-top:16px;padding:14px 16px;border-radius:20px;background:linear-gradient(160deg,rgba(var(--accent-rgb),.2),rgba(var(--accent-rgb),.06));border:1px solid rgba(var(--accent-rgb),.3)}
+.info h4{font-size:12px;color:var(--muted);letter-spacing:1px;margin-bottom:4px}
+.info p{font-size:15px;line-height:1.65}
+.info p+h4{margin-top:12px}
+.disc{font-size:11px;color:var(--faint);margin-top:12px;line-height:1.5}
+.again{width:100%;height:54px;border-radius:999px;margin-top:16px;font-size:17px;font-weight:700;
+  background:linear-gradient(180deg,rgba(80,230,150,.75),rgba(25,150,85,.62));border:1px solid rgba(160,255,200,.55);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.7),0 10px 26px rgba(31,158,88,.45);transition:transform .4s var(--spring)}
+.again:active{transform:scale(.96)}
+
+/* ---------- 歷史 ---------- */
+.hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.hist-head h3{font-size:19px}
+.hist-head button{font-size:13px;color:var(--muted);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08)}
+.row{display:flex;align-items:center;gap:12px;padding:10px;border-radius:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+.row img{width:54px;height:54px;border-radius:12px;object-fit:cover;flex:none}
+.row .t{flex:1;min-width:0}
+.row .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t small{font-size:12px;color:var(--faint)}
+.chip{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;flex:none}
+.chip.健康{background:rgba(52,210,123,.22);color:#8CF5B9}
+.chip.不健康{background:rgba(255,90,78,.22);color:#FFA49C}
+.chip.無法確定{background:rgba(255,194,61,.22);color:#FFDB8A}
+.empty{text-align:center;color:var(--faint);padding:30px 0;font-size:14px}
+.tip{font-size:12px;color:var(--faint);line-height:1.6;margin-top:14px;text-align:center}
+
+/* ---------- 載入 ---------- */
+.loading{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,16,12,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .5s}
+.loading.done{opacity:0;pointer-events:none}
+.load-card{width:min(300px,80vw);padding:24px;border-radius:28px;text-align:center}
+.load-card p{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.6}
+.prog{height:8px;border-radius:8px;background:rgba(0,0,0,.3);margin-top:16px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3FDB8A,#9CF7C4);border-radius:8px;transition:width .2s}
+.toast{position:fixed;left:50%;top:calc(var(--sat) + 70px);transform:translate(-50%,-20px);opacity:0;z-index:30;padding:11px 18px;border-radius:18px;font-size:14px;
+  max-width:88vw;text-align:center;transition:all .4s var(--spring)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+input[type=file]{display:none}
+</style>
+</head>
+<body data-status="尚未判斷">
+<div class="bg"><video id="bgvid" muted playsinline></video><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="app">
+  <header class="top glass">
+    <div class="logo"></div>
+    <div><h1>植物健康檢測器</h1><small>番茄葉片 AI 辨識</small></div>
+    <div class="sp"></div>
+    <button class="iconbtn" id="histBtn" aria-label="歷史記錄">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+    </button>
+  </header>
+
+  <div class="finder" id="finder">
+    <video id="vid" muted playsinline autoplay></video>
+    <img class="still" id="still" alt="">
+    <div class="br tl"></div><div class="br tr"></div><div class="br bl"></div><div class="br bb"></div>
+    <div class="hint glass">把葉片放在框框裡</div>
+    <div class="scan"></div>
+    <div class="flash" id="flash"></div>
+    <div class="nocam">無法開啟鏡頭<br>按下方的快門會改用手機的相機拍照，<br>或從相簿選一張葉片照片</div>
+  </div>
+
+  <nav class="dock glass">
+    <div><button class="side" id="albumBtn" aria-label="從相簿選擇">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+    </button><div class="label">相簿</div></div>
+    <div><button class="shutter" id="shutter" aria-label="拍照辨識" disabled><i></i></button><div class="label">拍照辨識</div></div>
+    <div><button class="side" id="histBtn2" aria-label="歷史記錄">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+    </button><div class="label">記錄</div></div>
+  </nav>
+</div>
+
+<input type="file" id="pick" accept="image/*">
+<input type="file" id="snap" accept="image/*" capture="environment">
+
+<div class="scrim" id="scrim"></div>
+
+<section class="sheet glass" id="result">
+  <div class="grab"></div>
+  <div class="res-top">
+    <img class="thumb" id="rThumb" alt="">
+    <div>
+      <div class="badge" id="rBadge">—</div>
+      <div class="name" id="rName">—</div>
+      <div class="guess" id="rGuess"></div>
+    </div>
+    <div style="flex:1"></div>
+    <div class="ico" id="rIco"></div>
+  </div>
+  <div class="conf"><span>信心度</span><b id="rConf">—</b></div>
+  <div class="bar"><i id="rBar"></i><u></u></div>
+  <div class="top3" id="rTop3"></div>
+  <div class="info"><h4>可能問題</h4><p id="rProblem"></p><h4>建議處理方式</h4><p id="rAdvice"></p></div>
+  <div class="disc" id="rDisc"></div>
+  <button class="again" id="again">再拍一張</button>
+</section>
+
+<section class="sheet glass" id="history">
+  <div class="grab"></div>
+  <div class="hist-head"><h3>辨識記錄</h3><button id="clearBtn">清除</button></div>
+  <div id="histList"></div>
+  <div class="tip">記錄只存在這支手機上。<br>想讓它像 App 一樣出現在主畫面：iPhone 用 Safari 的「分享 → 加入主畫面」，Android 用 Chrome 選單的「加到主畫面」。</div>
+</section>
+
+<div class="loading" id="loading">
+  <div class="load-card glass">
+    <div class="logo" style="width:56px;height:56px;border-radius:16px;margin:0 auto"></div>
+    <p id="loadText">正在載入 AI 模型…<br>第一次使用需要下載約 20 MB，之後可離線使用</p>
+    <div class="prog"><i id="loadBar"></i></div>
+  </div>
+</div>
+<div class="toast glass" id="toast"></div>
+
+<script src="ort/ort.wasm.min.js"></script>
+<script src="classifier.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const THRESHOLD = 0.7;
+const ICONS = {
+  "健康": '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  "不健康": '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 6v8"/><circle cx="12" cy="18.5" r=".6" fill="#fff"/></svg>',
+  "無法確定": '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 0 1 5.8 1c0 2-3 2.6-3 4.5"/><circle cx="12" cy="18.5" r=".6" fill="#fff"/></svg>',
+};
+const clf = new TomatoClassifier();
+let stream = null, busy = false, ready = false;
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 3500);
+}
+
+/* ---------- 鏡頭 ---------- */
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false });
+    $("vid").srcObject = stream; $("bgvid").srcObject = stream;
+    await $("vid").play().catch(() => {}); $("bgvid").play().catch(() => {});
+  } catch (e) {
+    stream = null; $("finder").classList.add("off");
+  }
+}
+
+function frameCanvas() {
+  const v = $("vid"), c = document.createElement("canvas");
+  c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  return c;
+}
+
+/* ---------- 辨識流程 ---------- */
+async function analyze(source) {
+  if (busy || !ready) return;
+  const thumbUrl = thumbOf(source), small = thumbOf(source, 120);
+  busy = true; $("shutter").disabled = true;
+  $("still").src = thumbUrl; $("finder").classList.add("frozen", "scanning");
+  try {
+    const started = performance.now();
+    const r = await clf.classify(source, THRESHOLD);
+    await new Promise(res => setTimeout(res, Math.max(0, 800 - (performance.now() - started))));  // 讓掃描動畫看得到
+    showResult(r, thumbUrl);
+    saveHistory(r, small);
+  } catch (e) {
+    toast("辨識失敗：" + e.message);
+    $("finder").classList.remove("frozen");
+  } finally {
+    $("finder").classList.remove("scanning");
+    busy = false; $("shutter").disabled = false;
+  }
+}
+
+function shoot() {
+  if (stream && $("vid").videoWidth) {
+    const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+    const c = frameCanvas();
+    analyze(c);
+  } else {
+    $("snap").click();  // 沒有即時鏡頭：改用手機內建相機拍照
+  }
+}
+
+function thumbOf(src, size = 360) {
+  const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height, s = Math.min(1, size / Math.min(w, h));
+  const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+
+async function fromFile(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  img.src = url;
+  try { await img.decode(); } catch { toast("這個檔案無法當作圖片開啟"); return; }
+  await analyze(img);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- 結果 ---------- */
+function showResult(r, thumbUrl) {
+  document.body.dataset.status = r.status;
+  $("rThumb").src = thumbUrl;
+  $("rBadge").textContent = r.status;
+  $("rName").textContent = r.name;
+  $("rGuess").textContent = r.status === "無法確定" ? `AI 最接近的判斷：${r.guess}（僅供參考）` : "";
+  $("rIco").innerHTML = ICONS[r.status];
+  $("rTop3").innerHTML = r.top3.map(t => `<span>${t.name} ${(t.prob * 100).toFixed(0)}%</span>`).join("");
+  $("rProblem").textContent = r.problem; $("rAdvice").textContent = r.advice;
+  $("rDisc").textContent = window.TOMATO_DISCLAIMER;
+  $("rBar").style.width = "0%";
+  openSheet("result");
+  countUp(r.confidence);
+  requestAnimationFrame(() => requestAnimationFrame(() => $("rBar").style.width = (r.confidence * 100) + "%"));
+}
+
+function countUp(v) {
+  const t0 = performance.now();
+  const step = now => {
+    const t = Math.min(1, (now - t0) / 900), e = 1 - Math.pow(1 - t, 3);
+    $("rConf").textContent = (v * e * 100).toFixed(1) + "%";
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function openSheet(id) {
+  ["result", "history"].forEach(s => $(s).classList.toggle("open", s === id));
+  $("scrim").classList.toggle("on", !!id);
+  if (!id) { $("finder").classList.remove("frozen"); document.body.dataset.status = "尚未判斷"; }
+}
+
+/* ---------- 歷史（只存在這支手機的瀏覽器裡） ---------- */
+const KEY = "tomato-history-v1";
+function loadHistory() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } }
+function saveHistory(r, small) {
+  const list = loadHistory();
+  list.unshift({ t: Date.now(), status: r.status, name: r.name, conf: r.confidence, thumb: small });
+  try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 30))); } catch {}
+}
+function renderHistory() {
+  const list = loadHistory();
+  $("histList").innerHTML = list.length ? list.map(h => `
+    <div class="row"><img src="${h.thumb}" alt="">
+      <div class="t"><b>${h.name}</b><small>${new Date(h.t).toLocaleString("zh-TW", { hour12: false })}・${(h.conf * 100).toFixed(1)}%</small></div>
+      <span class="chip ${h.status}">${h.status}</span></div>`).join("")
+    : '<div class="empty">還沒有記錄，先拍一張葉片試試看</div>';
+}
+
+/* ---------- 事件 ---------- */
+$("shutter").onclick = shoot;
+$("albumBtn").onclick = () => $("pick").click();
+$("pick").onchange = e => { fromFile(e.target.files[0]); e.target.value = ""; };
+$("snap").onchange = e => { fromFile(e.target.files[0]); e.target.value = ""; };
+$("again").onclick = () => openSheet(null);
+$("scrim").onclick = () => openSheet(null);
+$("histBtn").onclick = $("histBtn2").onclick = () => { renderHistory(); openSheet("history"); };
+$("clearBtn").onclick = () => { try { localStorage.removeItem(KEY); } catch {} renderHistory(); };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && stream) $("vid").play().catch(() => {}); });
+
+/* ---------- 啟動 ---------- */
+(async () => {
+  startCamera();
+  try {
+    await clf.load("./", p => $("loadBar").style.width = (p * 100) + "%");
+    ready = true; $("shutter").disabled = false;
+    $("loading").classList.add("done");
+  } catch (e) {
+    $("loadText").innerHTML = "AI 模型載入失敗<br>" + e.message + "<br>請確認網路後重新整理";
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>

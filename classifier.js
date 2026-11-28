@@ -111,10 +111,10 @@
   class TomatoClassifier {
     async load(base, onProgress) {
       ort.env.wasm.numThreads = 1;                 // GitHub Pages 不支援多執行緒需要的標頭，用單執行緒
-      ort.env.wasm.wasmPaths = new URL(base + "ort/", location.href).href;  // 要用完整網址，相對路徑會載入失敗
-      const labels = await (await fetch(base + "model/labels.json")).json();
+      ort.env.wasm.wasmPaths = new URL(base, location.href).href;  // 要用完整網址，相對路徑會載入失敗
+      const labels = await (await fetch(base + "labels.json")).json();
       this.names = labels.names; this.size = labels.imgsz;
-      const res = await fetch(base + "model/tomato.onnx");
+      const res = await fetch(base + "tomato.onnx");
       const total = +res.headers.get("content-length") || 0;
       const reader = res.body.getReader(); const chunks = []; let got = 0;
       for (;;) {
